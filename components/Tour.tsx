@@ -79,7 +79,7 @@ export function TourStep({ tour, index, onNext, onBack, onClose }: { tour: TourD
   useEffect(() => {
     const guard = (e: Event) => {
       const t = e.target as Element;
-      if (t.closest('[data-tour-free]') || t.closest('[data-tour="source-close"]')) return;
+      if (t.closest('[data-tour-free]')) return;
       const hit = step.click && t.closest(`[data-tour="${step.click}"]`);
       if (hit) {
         if (e.type !== 'click') return;
@@ -87,6 +87,7 @@ export function TourStep({ tour, index, onNext, onBack, onClose }: { tour: TourD
         else setTimeout(onNext); // after the element's own handler
         return;
       }
+      if (t.closest('[data-tour="source-close"]')) return; // closing an extra document never moves the tour
       if (find(step.target)?.contains(t) && t.closest('[data-trace], label, input[type=radio]')) return;
       e.preventDefault();
       e.stopPropagation();
@@ -124,8 +125,8 @@ export function TourStep({ tour, index, onNext, onBack, onClose }: { tour: TourD
   return (
     <div className="pointer-events-none fixed inset-0 z-[200]">
       {target
-        ? <div className="tour-move absolute rounded-xl border border-accent shadow-[0_0_0_9999px_rgb(0_0_0/0.62)]" style={{ left: target.x, top: target.y, width: target.w, height: target.h }} />
-        : <div className="absolute inset-0 bg-black/60" />}
+        ? <div className="tour-move absolute rounded-xl border border-accent shadow-[0_0_0_9999px_var(--tour-dim)]" style={{ left: target.x, top: target.y, width: target.w, height: target.h }} />
+        : <div className="absolute inset-0 bg-(--tour-dim)" />}
       {spot && !clicked && (
         <div className="tour-move absolute" style={{ left: spot.x, top: spot.y, width: spot.w, height: spot.h }}>
           <div key={nudge} className="ring-pulse size-full rounded-2xl border-2 border-accent" />
@@ -165,7 +166,7 @@ export function TourEnd({ tour, onStart, onExplore }: { tour: TourData; onStart:
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { first.current?.focus(); }, []);
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/65" onKeyDown={(e) => { if (e.key === 'Escape') onExplore(); }}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-(--tour-dim)" onKeyDown={(e) => { if (e.key === 'Escape') onExplore(); }}>
       <div role="dialog" aria-modal="true" aria-label={l(tour.name)} className="step-in w-[30rem] rounded-2xl border border-border-primary bg-surface-3 p-7 shadow-2xl">
         <span className="pop flex size-10 items-center justify-center rounded-full bg-success-bg text-success"><CheckIcon weight="bold" className="size-5" /></span>
         <h2 className="mt-4 text-xl font-semibold tracking-[-0.02em]">{l(tour.name)}</h2>

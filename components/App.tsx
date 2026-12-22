@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  ArchiveIcon, ArrowCounterClockwiseIcon, BellIcon, CaretUpDownIcon, ChatCircleTextIcon, CheckCircleIcon, FileTextIcon, IdentificationCardIcon, PathIcon, FlowArrowIcon,
+  ArchiveIcon, ArrowCounterClockwiseIcon, BellIcon, CaretUpDownIcon, ChatCircleTextIcon, CheckCircleIcon, FileTextIcon, IdentificationCardIcon, MoonIcon, PathIcon, SunIcon, FlowArrowIcon,
   ListChecksIcon, ShieldCheckIcon, SquaresFourIcon, TrayIcon, WarningCircleIcon,
 } from '@phosphor-icons/react';
 import { CLIENTS, FINDINGS, REVIEWER, type ClientId, type Lang, type Text } from '@/lib/data';
@@ -23,6 +23,14 @@ const subscribe = (cb: () => void) => {
   window.addEventListener('hashchange', cb);
   return () => window.removeEventListener('hashchange', cb);
 };
+
+/** The attribute on <html> holds the theme, so no React state is needed. */
+function toggleTheme() {
+  const html = document.documentElement;
+  const light = html.dataset.themeLight !== 'true';
+  html.dataset.themeLight = String(light);
+  try { localStorage.theme = light ? 'light' : 'dark'; } catch { /* storage blocked: applies until reload */ }
+}
 
 export function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash, () => '');
@@ -185,6 +193,7 @@ export function App() {
                   <LinkButton size="sm" href="#/"><PathIcon /> {x('Touren', 'Tours')}</LinkButton>
                   <Button size="sm" data-tour="chat-button" aria-expanded={chat} onClick={() => setChat(!chat)}><ChatCircleTextIcon /> {x('Belege fragen', 'Ask the evidence')}</Button>
                 </>}
+                <Button data-tour-free size="sm" onClick={toggleTheme} title={x('Helles oder dunkles Design', 'Light or dark theme')} aria-label={x('Helles oder dunkles Design', 'Light or dark theme')}><SunIcon className="light-mode:hidden" /><MoonIcon className="dark-mode:hidden" /></Button>
                 <div data-tour-free role="group" aria-label={x('Sprache', 'Language')} className="flex rounded-full bg-button-secondary-bg p-0.5">
                   {(['de', 'en'] as const).map((k) => (
                     <button

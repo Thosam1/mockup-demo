@@ -8,7 +8,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="de" data-theme-light="false">
+    <html lang="de" data-theme-light="false" suppressHydrationWarning>
+      <head>
+        {/* Before the first paint, so a saved light theme does not flash dark. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.theme==='light')document.documentElement.dataset.themeLight='true'}catch{}" }} />
+      </head>
       <body data-layer="" data-depth="0">{children}</body>
     </html>
   );

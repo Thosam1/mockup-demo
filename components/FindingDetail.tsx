@@ -184,7 +184,7 @@ export function FindingDetail({ f }: { f: Finding }) {
                     <legend className="mb-2 text-sm font-medium">{x('Massnahme wählen', 'Choose a remedy')}</legend>
                     {f.remedies.map((r, i) => (
                       <label key={i} className="flex min-h-9 items-center gap-3 rounded-lg px-2 text-sm hover:bg-hover">
-                        <input type="radio" name="remedy" checked={remedy === i} onChange={() => setRemedy(i)} className="size-4 accent-white" /> {l(r)}
+                        <input type="radio" name="remedy" checked={remedy === i} onChange={() => setRemedy(i)} className="size-4 accent-ink" /> {l(r)}
                       </label>
                     ))}
                   </fieldset>

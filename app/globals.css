@@ -1,6 +1,30 @@
 @import "tailwindcss";
 @import "./macro.css";
 
+html { color-scheme: dark; --tour-dim: rgb(0 0 0 / 0.62); }
+/* Light palette. Everything else derives from these tokens. */
+html[data-theme-light='true'] {
+  color-scheme: light;
+  --tour-dim: rgb(20 20 30 / 0.45);
+  --color-surface-0: #f1f1f3;
+  --color-surface-1: #ffffff;
+  --color-surface-2: #f7f7f8;
+  --color-surface-3: #ffffff;
+  --color-surface-4: #e9e9ec;
+  --color-content-0: #18181b;
+  --color-content-1: oklch(0.38 0 0);
+  --color-content-2: oklch(0.45 0 0);
+  --color-content-3: oklch(0.5 0 0);
+  --color-content-4: oklch(0.6 0 0);
+  --color-accent: oklch(0.5 0.17 257);
+  --color-accent-hover: color-mix(in oklch, var(--color-accent) 11%, transparent);
+  --color-amber: oklch(0.72 0.165 65);
+  --color-amber-ink: oklch(0.45 0.1 60);
+  --color-success: oklch(0.49 0.13 152);
+  --color-failure: oklch(0.51 0.19 27);
+  --button-secondary-face: #f7f7f8;
+}
+
 /* One step of a replayed check appearing. */
 @keyframes step-in {
   from { opacity: 0; transform: translateY(6px); }

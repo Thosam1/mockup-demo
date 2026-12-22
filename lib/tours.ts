@@ -45,7 +45,7 @@ export const TOURS: Tour[] = [
       {
         route: 'findings/F-108', target: 'steps', click: 'replay', stay: true,
         title: t('Sieben Schritte, drei Rollen', 'Seven steps, three roles'),
-        what: t('Blau arbeitet die KI, gelb rechnet eine feste Prüfung ohne KI, weiss entscheidet eine Person.', 'Blue is AI, yellow is a fixed check without AI, white is a person deciding.'),
+        what: t('Blau arbeitet die KI, gelb rechnet eine feste Prüfung ohne KI, am Ende entscheidet eine Person.', 'Blue is AI, yellow is a fixed check without AI, and a person decides at the end.'),
         why: t('KI kann sich irren. Darum folgt auf sie eine Prüfung, die immer gleich rechnet.', 'AI can be wrong. So it is followed by a check that always calculates the same way.'),
         how: t('Spielen Sie die Prüfung ab und schauen Sie zu.', 'Replay the check and watch.'),
       },
