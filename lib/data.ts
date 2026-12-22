@@ -24,7 +24,8 @@ export type Client = {
   short: string;
   city: string;
   controls: number;
-  due: number;
+  /** Deadlines this month that are not findings. */
+  deadlines: { date: string; name: Text }[];
   rows: Control[];
 };
 
@@ -36,7 +37,12 @@ const compliance = same('Compliance');
 
 export const CLIENTS: Client[] = [
   {
-    id: 'example', name: 'Example Wealth AG', short: 'EW', city: 'Zürich', controls: 42, due: 5,
+    id: 'example', name: 'Example Wealth AG', short: 'EW', city: 'Zürich', controls: 42,
+    deadlines: [
+      { date: '23.12.2026', name: t('Archivabgleich Dezember', 'Archive check December') },
+      { date: '28.12.2026', name: t('Protokoll Anlageausschuss', 'Investment committee minutes') },
+      { date: '30.12.2026', name: t('Prüfung der Dienstleister', 'Vendor review') },
+    ],
     rows: [
       { name: t('Gebührenkontrolle Q4', 'Fee check Q4'), owner: cco, evidence: files(12, 12), status: 'ready', finding: 'F-108' },
       { name: t('Prüfung privater Geschäfte', 'Personal trading review'), owner: compliance, evidence: files(8, 9), status: 'waiting', finding: 'F-103' },
@@ -45,7 +51,11 @@ export const CLIENTS: Client[] = [
     ],
   },
   {
-    id: 'muster', name: 'Muster Vermögensverwaltung AG', short: 'MV', city: 'Zug', controls: 38, due: 4,
+    id: 'muster', name: 'Muster Vermögensverwaltung AG', short: 'MV', city: 'Zug', controls: 38,
+    deadlines: [
+      { date: '28.12.2026', name: t('Protokoll Anlageausschuss', 'Investment committee minutes') },
+      { date: '31.12.2026', name: t('Archivabgleich Dezember', 'Archive check December') },
+    ],
     rows: [
       { name: t('Prüfung der Anlageziele', 'Suitability review'), owner: partner, evidence: files(6, 6), status: 'ready', finding: 'F-101' },
       { name: t('Zahlungen an Dritte', 'Third-party payments'), owner: compliance, evidence: files(2, 3), status: 'waiting', finding: 'F-105' },
@@ -54,7 +64,11 @@ export const CLIENTS: Client[] = [
     ],
   },
   {
-    id: 'beispiel', name: 'Beispiel Capital GmbH', short: 'BC', city: 'Genf', controls: 35, due: 4,
+    id: 'beispiel', name: 'Beispiel Capital GmbH', short: 'BC', city: 'Genf', controls: 35,
+    deadlines: [
+      { date: '29.12.2026', name: t('Prüfung der Dienstleister', 'Vendor review') },
+      { date: '31.12.2026', name: t('Archivabgleich Dezember', 'Archive check December') },
+    ],
     rows: [
       { name: t('Zuteilung von Trades', 'Trade allocation'), owner: compliance, evidence: files(5, 5), status: 'ready', finding: 'F-102' },
       { name: t('Meldung Datenvorfall', 'Data incident notice'), owner: cco, evidence: draft, status: 'review', finding: 'F-109' },
@@ -147,7 +161,7 @@ export const TOPICS: Topic[] = [
   },
 ];
 
-export type Doc = { name: Text; meta: Text; lines: { text: Text; hit?: boolean }[] };
+export type Doc = { name: Text; meta: Text; stale?: boolean; lines: { text: Text; hit?: boolean }[] };
 export type Finding = {
   id: string;
   client: ClientId;
@@ -158,11 +172,11 @@ export type Finding = {
   summary: Text;
   docs: Doc[];
   /** What the AI read, each value with the document it came from. */
-  extracted: { label: Text; value: Text; doc: number }[];
-  /** Fixed checks: no AI involved. */
-  checks: { label: Text; result: Text; pass: boolean }[];
+  extracted: { label: Text; value: Text; doc: number; line?: number }[];
+  /** Fixed checks: no AI involved. `from` lists the extracted values they use. */
+  checks: { label: Text; result: Text; pass: boolean; from?: number[] }[];
   /** AI explanation, each sentence with its source document. */
-  explain: { text: Text; doc: number }[];
+  explain: { text: Text; doc: number; line?: number }[];
   remedies: Text[];
 };
 
@@ -192,7 +206,7 @@ export const FINDINGS: Finding[] = [
     ),
     docs: [
       {
-        name: t('Verwaltungsvertrag', 'Management agreement'), meta: t('Version 2 · 14.03.2023 · gültig', 'Version 2 · 14.03.2023 · valid'),
+        name: t('Verwaltungsvertrag', 'Management agreement'), meta: t('Version 2 · 14.03.2023', 'Version 2 · 14.03.2023'),
         lines: [
           { text: t('6. Der Verwalter handelt im Rahmen der vereinbarten Anlagestrategie.', '6. The manager acts within the agreed investment strategy.') },
           { text: t('7. Die Verwaltungsgebühr beträgt 1,0 % pro Jahr des Depotwerts und wird vierteljährlich im Voraus belastet.', '7. The management fee is 1.0% per year of the portfolio value, charged quarterly in advance.'), hit: true },
@@ -218,18 +232,18 @@ export const FINDINGS: Finding[] = [
     extracted: [
       { label: t('Vereinbarter Satz', 'Agreed rate'), value: t('1,0 % pro Jahr', '1.0% per year'), doc: 0 },
       { label: t('Verrechneter Satz', 'Charged rate'), value: t('1,2 % pro Jahr', '1.2% per year'), doc: 1 },
-      { label: t('Rechnungsbetrag', 'Invoice amount'), value: usd(fee.invoiced), doc: 1 },
+      { label: t('Rechnungsbetrag', 'Invoice amount'), value: usd(fee.invoiced), doc: 1, line: 2 },
       { label: t('Depotwert', 'Portfolio value'), value: usd(FEE.value), doc: 2 },
     ],
     checks: [
-      { label: t('Depotwert stimmt mit Depotbank überein', 'Portfolio value matches custodian'), result: usd(FEE.value), pass: true },
-      { label: tpl((n) => `Nachrechnung: ${n(FEE.value)} × 1,0 % ÷ 4`, (n) => `Recalculation: ${n(FEE.value)} × 1.0% ÷ 4`), result: usd(fee.expected), pass: true },
-      { label: tpl((n) => `Vergleich: verrechnet ${n(fee.invoiced)}, Toleranz ${n(1)}`, (n) => `Comparison: charged ${n(fee.invoiced)}, tolerance ${n(1)}`), result: { de: `+${usd(overQuarter).de}`, en: `+${usd(overQuarter).en}` }, pass: false },
+      { label: t('Depotwert stimmt mit Depotbank überein', 'Portfolio value matches custodian'), result: usd(FEE.value), pass: true, from: [3] },
+      { label: tpl((n) => `Nachrechnung: ${n(FEE.value)} × 1,0 % ÷ 4`, (n) => `Recalculation: ${n(FEE.value)} × 1.0% ÷ 4`), result: usd(fee.expected), pass: true, from: [3, 0] },
+      { label: tpl((n) => `Vergleich: verrechnet ${n(fee.invoiced)}, Toleranz ${n(1)}`, (n) => `Comparison: charged ${n(fee.invoiced)}, tolerance ${n(1)}`), result: { de: `+${usd(overQuarter).de}`, en: `+${usd(overQuarter).en}` }, pass: false, from: [2] },
     ],
     explain: [
       { text: t('Der Vertrag nennt in Ziffer 7 einen Satz von 1,0 % pro Jahr.', 'Clause 7 of the agreement sets a rate of 1.0% per year.'), doc: 0 },
       { text: t('Die Rechnung für Q4 verwendet 1,2 %.', 'The Q4 invoice uses 1.2%.'), doc: 1 },
-      { text: t('In den vorliegenden Unterlagen fehlt eine Zustimmung des Kunden, wie sie Ziffer 8 verlangt.', 'The files provided contain no client consent, which clause 8 requires.'), doc: 0 },
+      { text: t('In den vorliegenden Unterlagen fehlt eine Zustimmung des Kunden, wie sie Ziffer 8 verlangt.', 'The files provided contain no client consent, which clause 8 requires.'), doc: 0, line: 2 },
     ],
     remedies: [
       tpl((n) => `${n(overQuarter)} zurückerstatten und Satz auf 1,0 % korrigieren`, (n) => `Refund ${n(overQuarter)} and correct the rate to 1.0%`),
@@ -250,8 +264,8 @@ export const FINDINGS: Finding[] = [
       { label: t('Kundenkauf', 'Client purchase'), value: same('08.12.2026'), doc: 1 },
     ],
     checks: [
-      { label: t('Gleicher Titel in beiden Listen', 'Same security in both lists'), result: same('Nestlé N'), pass: false },
-      { label: t('Abstand zum Kundenkauf, Sperrfrist laut Ethikkodex 5 Tage', 'Gap to client purchase, blackout in code of ethics is 5 days'), result: t('1 Tag', '1 day'), pass: false },
+      { label: t('Gleicher Titel in beiden Listen', 'Same security in both lists'), result: same('Nestlé N'), pass: false, from: [0, 1] },
+      { label: t('Abstand zum Kundenkauf, Sperrfrist laut Ethikkodex 5 Tage', 'Gap to client purchase, blackout in code of ethics is 5 days'), result: t('1 Tag', '1 day'), pass: false, from: [0, 1] },
       { label: t('Vorabgenehmigung vorhanden', 'Pre-approval on file'), result: t('fehlt', 'missing'), pass: false },
     ],
     explain: [
@@ -265,14 +279,14 @@ export const FINDINGS: Finding[] = [
     title: t('Form ADV widerspricht der Buchhaltung', 'Form ADV contradicts the accounts'),
     summary: t('Form ADV sagt «keine Retrozessionen». Die Buchhaltung zeigt zwei Eingänge.', 'Form ADV says “no retrocessions”. The accounts show two receipts.'),
     docs: [
-      { name: same('Form ADV Part 2A'), meta: t('März 2026 · gültig', 'March 2026 · valid'), lines: [{ text: t('Die Firma erhält keine Retrozessionen von Dritten. (Übersetzung)', 'The firm does not receive retrocessions from third parties.'), hit: true }] },
+      { name: same('Form ADV Part 2A'), meta: t('März 2026', 'March 2026'), lines: [{ text: t('Die Firma erhält keine Retrozessionen von Dritten. (Übersetzung)', 'The firm does not receive retrocessions from third parties.'), hit: true }] },
       { name: t('Buchhaltung, Konto 3410', 'General ledger, account 3410'), meta: t('Export 18.12.2026', 'Export 18.12.2026'), lines: [{ text: t("12.05.2026 Retrozession Fonds A: 3'100 USD", '12.05.2026 Retrocession fund A: USD 3,100'), hit: true }, { text: t("11.11.2026 Retrozession Fonds A: 3'250 USD", '11.11.2026 Retrocession fund A: USD 3,250'), hit: true }] },
     ],
     extracted: [
       { label: t('Angabe in Form ADV', 'Statement in Form ADV'), value: t('keine', 'none'), doc: 0 },
       { label: t('Summe in der Buchhaltung', 'Total in the accounts'), value: usd(6350), doc: 1 },
     ],
-    checks: [{ label: t('Angabe und Buchhaltung stimmen überein', 'Statement and accounts agree'), result: t('Widerspruch', 'Contradiction'), pass: false }],
+    checks: [{ label: t('Angabe und Buchhaltung stimmen überein', 'Statement and accounts agree'), result: t('Widerspruch', 'Contradiction'), pass: false, from: [0, 1] }],
     explain: [
       { text: t('Form ADV verneint Zahlungen von Dritten.', 'Form ADV denies payments from third parties.'), doc: 0 },
       { text: t('Zwei Buchungen im Jahr 2026 sind als Retrozession bezeichnet.', 'Two 2026 entries are labelled as retrocessions.'), doc: 1 },
@@ -284,14 +298,14 @@ export const FINDINGS: Finding[] = [
     title: t('Depot passt nicht zum Risikoprofil', 'Portfolio does not match risk profile'),
     summary: t('Kundin K-0322 will wenig Risiko. Ihr Depot enthält 80 % Aktien.', 'Client K-0322 wants low risk. The portfolio holds 80% equities.'),
     docs: [
-      { name: t('Anlegerprofil', 'Investor profile'), meta: t('02.02.2025 · gültig', '02.02.2025 · valid'), lines: [{ text: t('Risikoprofil: tief. Aktien höchstens 30 %.', 'Risk profile: low. Equities 30% at most.'), hit: true }] },
+      { name: t('Anlegerprofil', 'Investor profile'), meta: t('02.02.2025', '02.02.2025'), lines: [{ text: t('Risikoprofil: tief. Aktien höchstens 30 %.', 'Risk profile: low. Equities 30% at most.'), hit: true }] },
       { name: t('Depotauszug', 'Custody statement'), meta: t('Stand 30.11.2026', 'As of 30.11.2026'), lines: [{ text: t('Aktien: 80 % des Depotwerts', 'Equities: 80% of portfolio value'), hit: true }] },
     ],
     extracted: [
       { label: t('Limite Aktien', 'Equity limit'), value: t('30 %', '30%'), doc: 0 },
       { label: t('Anteil Aktien', 'Equity share'), value: t('80 %', '80%'), doc: 1 },
     ],
-    checks: [{ label: t('Aktienanteil innerhalb der Limite', 'Equity share within limit'), result: t('+50 Prozentpunkte', '+50 percentage points'), pass: false }],
+    checks: [{ label: t('Aktienanteil innerhalb der Limite', 'Equity share within limit'), result: t('+50 Prozentpunkte', '+50 percentage points'), pass: false, from: [0, 1] }],
     explain: [
       { text: t('Das Profil erlaubt höchstens 30 % Aktien.', 'The profile allows 30% equities at most.'), doc: 0 },
       { text: t('Ob ein Kundenwunsch vorliegt, geht aus den Unterlagen nicht hervor.', 'The files do not show whether the client asked for this.'), doc: 1 },
@@ -311,7 +325,7 @@ export const FINDINGS: Finding[] = [
       { label: t('Hinterlegtes Konto', 'Account on file'), value: t('endet auf 2075', 'ending 2075'), doc: 1 },
     ],
     checks: [
-      { label: t('Zielkonto ist hinterlegt', 'Target account is on file'), result: t('nein', 'no'), pass: false },
+      { label: t('Zielkonto ist hinterlegt', 'Target account is on file'), result: t('nein', 'no'), pass: false, from: [0, 1] },
       { label: t('Kundenauftrag vorhanden', 'Client instruction on file'), result: t('fehlt', 'missing'), pass: false },
     ],
     explain: [
@@ -329,7 +343,7 @@ export const FINDINGS: Finding[] = [
       { label: t('Bruttorendite', 'Gross return'), value: t('12 %', '12%'), doc: 0 },
       { label: t('Nettorendite', 'Net return'), value: t('nicht genannt', 'not stated'), doc: 0 },
     ],
-    checks: [{ label: t('Nettorendite gleich deutlich gezeigt', 'Net return shown with equal prominence'), result: t('fehlt', 'missing'), pass: false }],
+    checks: [{ label: t('Nettorendite gleich deutlich gezeigt', 'Net return shown with equal prominence'), result: t('fehlt', 'missing'), pass: false, from: [0] }],
     explain: [{ text: t('Der Text zeigt eine Rendite, aber nicht die Rendite nach Gebühren.', 'The text shows a return but not the return after fees.'), doc: 0 }],
     remedies: [t('Nettorendite ergänzen und erneut vorlegen', 'Add the net return and resubmit'), t('Aussage zur Rendite streichen', 'Remove the return claim')],
   },
@@ -340,9 +354,9 @@ export const FINDINGS: Finding[] = [
     docs: [{ name: t('Handelsjournal Q4', 'Trade log Q4'), meta: t('Export 18.12.2026', 'Export 18.12.2026'), lines: [{ text: t('20 Trades mit Tagesgewinn, davon 18 an K-0001', '20 trades with a same-day gain, 18 of them to K-0001'), hit: true }, { text: t('Anteil von K-0001 am verwalteten Vermögen: 35 %', 'Share of K-0001 in managed assets: 35%'), hit: true }] }],
     extracted: [
       { label: t('Anteil an guten Trades', 'Share of good trades'), value: t('90 %', '90%'), doc: 0 },
-      { label: t('Anteil am Vermögen', 'Share of assets'), value: t('35 %', '35%'), doc: 0 },
+      { label: t('Anteil am Vermögen', 'Share of assets'), value: t('35 %', '35%'), doc: 0, line: 1 },
     ],
-    checks: [{ label: t('Zuteilung im Verhältnis zum Vermögen, Toleranz 10 Punkte', 'Allocation in proportion to assets, tolerance 10 points'), result: t('+55 Punkte', '+55 points'), pass: false }],
+    checks: [{ label: t('Zuteilung im Verhältnis zum Vermögen, Toleranz 10 Punkte', 'Allocation in proportion to assets, tolerance 10 points'), result: t('+55 Punkte', '+55 points'), pass: false, from: [0, 1] }],
     explain: [{ text: t('Das Muster ist auffällig, beweist aber noch keine Bevorzugung.', 'The pattern stands out, but does not prove favouritism.'), doc: 0 }],
     remedies: [t('Handelsabteilung um Begründung je Trade bitten', 'Ask the trading desk to justify each trade'), t('Zuteilung vor Ausführung verpflichtend festhalten', 'Require allocation to be recorded before execution')],
   },
@@ -353,13 +367,13 @@ export const FINDINGS: Finding[] = [
     docs: [{ name: t('Vorfallmeldung IT', 'IT incident report'), meta: t('15.12.2026 · 09:40', '15.12.2026 · 09:40'), lines: [{ text: t('Vorfall bekannt seit 15.12.2026. Zugriff auf 1 Postfach.', 'Incident known since 15.12.2026. Access to 1 mailbox.'), hit: true }, { text: t('Enthält Passkopien von 14 Kunden.', 'Contains passport copies of 14 clients.'), hit: true }] }],
     extracted: [
       { label: t('Bekannt seit', 'Known since'), value: same('15.12.2026'), doc: 0 },
-      { label: t('Betroffene Kunden', 'Affected clients'), value: same('14'), doc: 0 },
+      { label: t('Betroffene Kunden', 'Affected clients'), value: same('14'), doc: 0, line: 1 },
     ],
     checks: [
-      { label: t('Frist berechnet: 15.12.2026 + 30 Tage', 'Deadline calculated: 15.12.2026 + 30 days'), result: same('14.01.2027'), pass: true },
+      { label: t('Frist berechnet: 15.12.2026 + 30 Tage', 'Deadline calculated: 15.12.2026 + 30 days'), result: same('14.01.2027'), pass: true, from: [0] },
       { label: t('Kundenmeldung versendet', 'Client notice sent'), result: t('offen', 'open'), pass: false },
     ],
-    explain: [{ text: t('Das Postfach enthält sensible Kundendaten. Ein Entwurf der Kundenmeldung liegt bereit.', 'The mailbox contains sensitive client data. A draft client notice is ready.'), doc: 0 }],
+    explain: [{ text: t('Das Postfach enthält sensible Kundendaten. Ein Entwurf der Kundenmeldung liegt bereit.', 'The mailbox contains sensitive client data. A draft client notice is ready.'), doc: 0, line: 1 }],
     remedies: [t('Entwurf der Kundenmeldung freigeben, Firma versendet', 'Approve the draft notice, the firm sends it'), t('Zuerst Umfang mit IT klären, Frist bleibt', 'Clarify the scope with IT first, deadline stays')],
   },
   {
@@ -371,7 +385,7 @@ export const FINDINGS: Finding[] = [
       { label: t('Verlangter Abstand', 'Required interval'), value: t('12 Monate', '12 months'), doc: 0 },
       { label: t('Letzter Test', 'Last test'), value: same('19.11.2024'), doc: 1 },
     ],
-    checks: [{ label: t('Test innerhalb von 12 Monaten', 'Test within 12 months'), result: t('25 Monate', '25 months'), pass: false }],
+    checks: [{ label: t('Test innerhalb von 12 Monaten', 'Test within 12 months'), result: t('25 Monate', '25 months'), pass: false, from: [0, 1] }],
     explain: [{ text: t('Für 2025 und 2026 liegt kein Testprotokoll vor.', 'There is no test log for 2025 or 2026.'), doc: 1 }],
     remedies: [t('Test im Januar ansetzen und Protokoll ablegen', 'Schedule a test in January and file the log'), t('Plan zuerst aktualisieren, dann testen', 'Update the plan first, then test')],
   },
@@ -505,5 +519,13 @@ export const ALERT = {
   changed: t('Die SEC beschreibt Mängel in Jahresreviews: zum Beispiel fehlende Belege und empfohlene Korrekturen, die nie umgesetzt wurden.', 'The SEC describes weaknesses in annual reviews, such as missing records and recommended fixes that were never made.'),
   urgency: t('Hoch: Der nächste Jahresreview steht bald an', 'High: the next annual review is due soon'),
   affected: t('Review-Verfahren, Befundliste, Belegarchiv', 'Review procedure, findings log, evidence archive'),
+  manual: {
+    name: t('Compliance-Handbuch', 'Compliance manual'), meta: t('Version 5 · Januar 2026', 'Version 5 · January 2026'),
+    lines: [
+      { text: t('12. Der CCO führt jedes Jahr einen Review durch.', '12. The CCO carries out a review every year.') },
+      { text: t('13. Der Review prüft die Kontrollen des laufenden Jahres.', '13. The review tests the controls of the current year.'), hit: true },
+      { text: t('14. Der CCO unterschreibt den Bericht.', '14. The CCO signs the report.') },
+    ],
+  } satisfies Doc,
   action: t('Prüfpunkt ergänzen: Wurden die Korrekturen des Vorjahres umgesetzt?', "Add a check: were last year's fixes completed?"),
 };

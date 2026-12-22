@@ -9,3 +9,27 @@
 @media (prefers-reduced-motion: reduce) {
   .step-in { animation: none; }
 }
+
+/* Demo motion: short, and only where something changes. */
+@keyframes slide-in { from { opacity: 0; transform: translateX(28px); } }
+@keyframes type-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes mark-in { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes ring-pulse { from { box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-accent) 70%, transparent); } to { box-shadow: 0 0 0 12px transparent; } }
+@keyframes blink { 50% { opacity: 0.25; } }
+.slide-in { animation: slide-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.type-in { animation: type-in 420ms steps(18) both; }
+.mark-in {
+  background: linear-gradient(#bcd3ff, #bcd3ff) no-repeat left / 100% 100%;
+  animation: mark-in 500ms 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.draw { stroke-dasharray: 1; animation: draw 1100ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+.pop { animation: pop 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ring-pulse { animation: ring-pulse 1400ms ease-out infinite; }
+.blink { animation: blink 1s ease-in-out infinite; }
+.tour-move { transition: left 320ms cubic-bezier(0.16, 1, 0.3, 1), top 320ms cubic-bezier(0.16, 1, 0.3, 1), width 320ms cubic-bezier(0.16, 1, 0.3, 1), height 320ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .slide-in, .type-in, .mark-in, .draw, .pop, .ring-pulse, .blink { animation: none; }
+  .tour-move { transition: none; }
+}

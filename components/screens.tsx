@@ -4,9 +4,11 @@ import {
   ArchiveIcon, ArrowRightIcon, ArrowSquareOutIcon, BellIcon, CheckCircleIcon, CircleDashedIcon, DownloadSimpleIcon,
   FileTextIcon, FunnelIcon, RobotIcon, UserIcon, WarningCircleIcon,
 } from '@phosphor-icons/react';
-import { ALERT, CLIENTS, EVIDENCE, FINDINGS, PHASES, REVIEWER, TOPICS, type Control, type Topic } from '@/lib/data';
+import { ALERT, CLIENTS, EVIDENCE, FINDINGS, PHASES, REVIEWER, TOPICS, type Topic } from '@/lib/data';
+import { evidenceSource } from '@/lib/source';
 import { evidence, isSigned, openFindings, reviewProgress, reviewReady, waiting } from '@/lib/state';
 import { now, useDemo } from './ctx';
+import { Explained, Signature, Trace } from './visuals';
 import { Badge, Bar, Button, Card, LinkButton, Page, Rows, Section, cn, rowClass, rowLink, type Tone } from './ui';
 
 export function StatusBadge({ id }: { id: string }) {
@@ -71,52 +73,6 @@ export function Queue() {
   );
 }
 
-function ControlRow({ c }: { c: Control }) {
-  const { s, x, l } = useDemo();
-  const status = c.finding && isSigned(s, c.finding) ? 'approved' : c.status;
-  const label = { ready: x('Bereit', 'Ready'), waiting: x('Wartet auf Datei', 'Waiting for file'), review: x('In Prüfung', 'In review'), approved: x('Freigegeben', 'Approved') }[status];
-  const dot = { ready: 'bg-accent', waiting: 'bg-amber', review: 'bg-content-3', approved: 'bg-success' }[status];
-  const cells = (
-    <>
-      <span className="flex-1">{l(c.name)}</span>
-      <span className="w-28 text-ink-subtle">{l(c.owner)}</span>
-      <span className="w-36 tabular-nums text-ink-subtle">{l(c.evidence)}</span>
-      <span className="flex w-40 items-center gap-2"><span className={cn('size-2 rounded-full', dot)} />{label}</span>
-    </>
-  );
-  return c.finding ? <a href={`#/findings/${c.finding}`} className={rowLink}>{cells}</a> : <a href="#/evidence" className={rowLink}>{cells}</a>;
-}
-
-export function Cockpit() {
-  const { s, x, client } = useDemo();
-  const open = openFindings(s, client.id).length;
-  const progress = reviewProgress(s, client.id);
-  const closed = FINDINGS.filter((f) => f.client === client.id && f.due.endsWith('.12.2026') && isSigned(s, f.id)).length;
-  const stats = [
-    { n: client.controls, label: x('Kontrollen überwacht', 'controls tracked') },
-    { n: open, label: x('offene Befunde', 'open findings'), href: '#/findings' },
-    { n: client.due - closed, label: x('diesen Monat fällig', 'due this month') },
-  ];
-  return (
-    <Page title={client.name} lead={`${client.city === 'Genf' ? x('Genf', 'Geneva') : client.city === 'Zürich' ? x('Zürich', 'Zurich') : client.city} · ${x('bei der SEC registriert', 'SEC-registered adviser')}`}>
-      <div className="mb-7 grid grid-cols-3 gap-3">
-        {stats.map((k) => {
-          const body = <><div className="text-3xl font-semibold tabular-nums tracking-[-0.02em]">{k.n}</div><div className="mt-1 text-sm text-ink-subtle">{k.label}</div></>;
-          return <Card key={k.label} className="overflow-hidden">{k.href ? <a href={k.href} className="block p-4 hover:bg-hover">{body}</a> : <div className="p-4">{body}</div>}</Card>;
-        })}
-      </div>
-      <Section title={x('Kontrollen im Dezember', 'Controls in December')}>
-        <div className="flex gap-3 px-4 pb-2 text-xs text-ink-disabled"><span className="flex-1">{x('Kontrolle', 'Control')}</span><span className="w-28">{x('Verantwortlich', 'Owner')}</span><span className="w-36">{x('Belege', 'Evidence')}</span><span className="w-40">Status</span></div>
-        <Rows>{client.rows.map((c) => <ControlRow key={c.name.en} c={c} />)}</Rows>
-      </Section>
-      <Section title={x('Entwurf Jahresreview', 'Annual review draft')} aside={<span className="text-sm tabular-nums">{progress}{x(' %', '%')}</span>}>
-        <Bar value={progress} />
-        <LinkButton href="#/review" className="mt-4">{x('Entwurf öffnen', 'Open draft')} <ArrowRightIcon /></LinkButton>
-      </Section>
-    </Page>
-  );
-}
-
 export function Findings() {
   const { s, x, client } = useDemo();
   const [filter, setFilter] = useState<'open' | 'closed' | 'all'>('open');
@@ -143,7 +99,7 @@ export function Topics() {
   const topic = TOPICS[n - 1];
   const f = FINDINGS.find((y) => y.topic === n);
   return (
-    <Page wide title={x('Zehn SEC-Themen', 'Ten SEC topics')} lead={x('Rule 206(4)-7 verlangt passende schriftliche Regeln und eine jährliche Prüfung. Die Marke zeigt, was wir zuerst bauen.', 'Rule 206(4)-7 requires suitable written policies and a yearly review. The tag shows what we build first.')}>
+    <Page wide title={x('Zehn SEC-Themen', 'Ten SEC topics')} lead={<Explained>{x('Rule 206(4)-7 verlangt passende schriftliche Regeln und eine jährliche Prüfung. Die Marke zeigt, was wir zuerst bauen.', 'Rule 206(4)-7 requires suitable written policies and a yearly review. The tag shows what we build first.')}</Explained>}>
       <div className="flex items-start gap-6">
         <div className="min-w-0 flex-1">
           <Rows>
@@ -208,7 +164,7 @@ export function Workflow() {
 }
 
 export function EvidencePage() {
-  const { s, dispatch, x, l, client } = useDemo();
+  const { s, dispatch, x, l, client, openSource, say } = useDemo();
   const record = EVIDENCE[0]; // Fee check 2024, the record the SEC asks for.
   const list = evidence(s, client.id);
   const download = () => {
@@ -225,7 +181,7 @@ export function EvidencePage() {
     URL.revokeObjectURL(url);
   };
   return (
-    <Page wide title={x('Belege', 'Evidence')} lead={x('Jede Kontrolle mit Ergebnis, Datum und Prüfer. Rule 204-2 verlangt meist fünf Jahre Aufbewahrung.', 'Every control with result, date and reviewer. Rule 204-2 usually requires five years of retention.')}>
+    <Page wide title={x('Belege', 'Evidence')} lead={<Explained>{x('Jede Kontrolle mit Ergebnis, Datum und Prüfer. Rule 204-2 verlangt meist fünf Jahre Aufbewahrung.', 'Every control with result, date and reviewer. Rule 204-2 usually requires five years of retention.')}</Explained>}>
       {client.id === record.client && (
         <Card className="mb-7 p-5">
           <div className="flex items-start justify-between gap-6">
@@ -235,7 +191,7 @@ export function EvidencePage() {
             </div>
             {s.requestReleased
               ? <Button onClick={download}><DownloadSimpleIcon /> {x('Paket exportieren', 'Export package')}</Button>
-              : <Button variant="primary" onClick={() => dispatch({ type: 'release', at: now() })}>{x('Paket freigeben', 'Release package')}</Button>}
+              : <Button variant="primary" onClick={() => { dispatch({ type: 'release', at: now() }); say({ de: 'Paket freigegeben. Die Firma kann es jetzt exportieren und senden.', en: 'Package released. The firm can now export and send it.' }); }}>{x('Paket freigeben', 'Release package')}</Button>}
           </div>
           <dl className="mt-4 grid grid-cols-4 gap-4 border-t border-divider pt-4 text-sm [&_dt]:text-xs [&_dt]:text-ink-disabled">
             <div><dt>{x('Beleg', 'Record')}</dt><dd>{record.id}</dd></div><div><dt>{x('Ergebnis', 'Result')}</dt><dd>{l(record.result)}</dd></div>
@@ -254,7 +210,7 @@ export function EvidencePage() {
                 <span className="w-24 shrink-0 text-xs text-ink-subtle">{e.by}</span><span className="w-20 shrink-0 text-right text-xs tabular-nums text-ink-subtle">{e.date}</span>
               </>
             );
-            return e.finding ? <a key={e.id} href={`#/findings/${e.finding}`} className={rowLink}>{cells}</a> : <div key={e.id} className={rowClass}>{cells}</div>;
+            return e.finding ? <a key={e.id} href={`#/findings/${e.finding}`} className={rowLink}>{cells}</a> : <button key={e.id} type="button" onClick={() => openSource(evidenceSource(e))} className={rowLink}>{cells}</button>;
           })}
         </Rows>
       </Section>
@@ -263,15 +219,16 @@ export function EvidencePage() {
 }
 
 export function AnnualReview() {
-  const { s, dispatch, x, l, client } = useDemo();
+  const { s, dispatch, x, l, client, openSource, say } = useDemo();
   const progress = reviewProgress(s, client.id);
   const open = openFindings(s, client.id);
   const records = evidence(s, client.id);
   const signedAt = s.reviews[client.id];
   return (
-    <Page title={x('Jahresreview 2026', 'Annual review 2026')} lead={signedAt ? x('Bericht nach Rule 206(4)-7. Jede Aussage verweist auf einen Beleg.', 'Report under Rule 206(4)-7. Every statement points to a record.') : x('Entwurf nach Rule 206(4)-7. Jede Aussage verweist auf einen Beleg.', 'Draft under Rule 206(4)-7. Every statement points to a record.')}
-      actions={signedAt ? <Badge tone="success">{x('Unterschrieben', 'Signed')}</Badge> : <Button variant="primary" disabled={open.length > 0} onClick={() => dispatch({ type: 'signReview', client: client.id, at: now() })}>{x('Prüfen und unterschreiben', 'Review and sign')}</Button>}>
-      <div className="mb-7">
+    <Page title={x('Jahresreview 2026', 'Annual review 2026')} lead={<Explained>{signedAt ? x('Bericht nach Rule 206(4)-7. Jede Aussage verweist auf einen Beleg.', 'Report under Rule 206(4)-7. Every statement points to a record.') : x('Entwurf nach Rule 206(4)-7. Jede Aussage verweist auf einen Beleg.', 'Draft under Rule 206(4)-7. Every statement points to a record.')}</Explained>}
+      actions={signedAt ? <Badge tone="success">{x('Unterschrieben', 'Signed')}</Badge> : <Button data-tour="review-sign" variant="primary" disabled={open.length > 0} onClick={() => { dispatch({ type: 'signReview', client: client.id, at: now() }); say({ de: 'Jahresreview unterschrieben. Bericht und Belege sind bereit für eine Prüfung.', en: 'Annual review signed. Report and records are ready for an exam.' }); }}>{x('Prüfen und unterschreiben', 'Review and sign')}</Button>}>
+      <div className="mb-7" data-tour={signedAt ? 'review-signed' : undefined}>
+        {signedAt && <Signature className="mb-3 h-14" />}
         <div className="mb-2 flex justify-between text-sm">
           <span className="text-ink-subtle">
             {signedAt ? `${REVIEWER}, ${signedAt}` : open.length === 0 ? x('Bereit zur Unterschrift', 'Ready to sign')
@@ -286,17 +243,21 @@ export function AnnualReview() {
         {TOPICS.map((y) => {
           const f = open.find((o) => o.topic === y.n);
           const e = records.find((r) => r.topic === y.n);
-          return (
-            <a key={y.n} href={f ? `#/findings/${f.id}` : '#/evidence'} className={rowLink}>
+          const cells = (
+            <>
               <span className="w-5 text-xs tabular-nums text-ink-disabled">{y.n}</span>
               <span className="w-56 shrink-0">{l(y.name)}</span>
               <span className="min-w-0 flex-1 truncate text-ink-subtle">{f ? l(f.title) : e?.finding ? l(e.result) : x('Kontrolle geprüft, keine Abweichung', 'Control tested, no exception')}</span>
               {f ? <Badge tone="gate">{f.id} {x('offen', 'open')}</Badge> : <Badge tone="success">{e?.id}</Badge>}
-            </a>
+            </>
           );
+          const tour = `review-${y.n}`;
+          return f || !e
+            ? <a key={y.n} data-tour={tour} href={f ? `#/findings/${f.id}` : '#/evidence'} className={rowLink}>{cells}</a>
+            : <button key={y.n} type="button" data-tour={tour} onClick={() => openSource(evidenceSource(e))} className={rowLink}>{cells}</button>;
         })}
         {s.alert?.approved && (
-          <a href="#/updates" className={rowLink}><span className="w-5 text-xs text-ink-disabled">+</span><span className="flex-1">{l(ALERT.action)}</span><Badge tone="neutral">{x('Neu aus SEC Risk Alert', 'New from SEC risk alert')}</Badge></a>
+          <a href="#/updates" data-tour="review-new" className={rowLink}><span className="w-5 text-xs text-ink-disabled">+</span><span className="flex-1">{l(ALERT.action)}</span><Badge tone="neutral">{x('Neu aus SEC Risk Alert', 'New from SEC risk alert')}</Badge></a>
         )}
       </Rows>
     </Page>
@@ -304,10 +265,11 @@ export function AnnualReview() {
 }
 
 export function Updates() {
-  const { s, dispatch, x, l } = useDemo();
-  const facts = [
+  const { s, dispatch, x, l, say } = useDemo();
+  const facts: [string, React.ReactNode][] = [
     [x('Was sich geändert hat', 'What changed'), l(ALERT.changed)], [x('Dringlichkeit', 'Urgency'), l(ALERT.urgency)],
-    [x('Betroffen', 'Affected'), l(ALERT.affected)], [x('Vorschlag', 'Proposed action'), l(ALERT.action)],
+    [x('Betroffen', 'Affected'), l(ALERT.affected)],
+    [x('Stelle im Handbuch', 'Passage in the manual'), <Trace key="m" tour="alert-manual" src={{ doc: ALERT.manual, line: 1, kind: 'manual' }}>{x('Compliance-Handbuch, Ziffer 13', 'Compliance manual, clause 13')}</Trace>], [x('Vorschlag', 'Proposed action'), l(ALERT.action)],
   ];
   return (
     <Page title={x('Regeländerungen', 'Rule updates')} lead={x('Der Agent liest nur amtliche Quellen. Ohne Freigabe ändert sich kein Ablauf.', 'The agent reads official sources only. No workflow changes without approval.')}>
@@ -319,15 +281,15 @@ export function Updates() {
           </div>
           {s.alert ? <Badge tone={s.alert.approved ? 'success' : 'neutral'}>{s.alert.approved ? x('Freigegeben', 'Approved') : x('Abgelehnt', 'Rejected')}</Badge> : <Badge tone="gate">{x('Wartet auf Sie', 'Waiting on you')}</Badge>}
         </div>
-        <dl className="grid grid-cols-2 gap-x-8 gap-y-5 text-sm">
-          {facts.map(([k, v]) => <div key={k}><dt className="mb-0.5 text-xs text-ink-disabled">{k}</dt><dd>{v}</dd></div>)}
+        <dl data-tour="alert" className="grid grid-cols-2 gap-x-8 gap-y-5 text-sm">
+          {facts.map(([k, v]) => <div key={k}><dt className="mb-0.5 text-xs text-ink-subtle">{k}</dt><dd>{v}</dd></div>)}
         </dl>
-        <div className="mt-6 flex items-center justify-between gap-4 border-t border-divider pt-4">
+        <div data-tour={s.alert ? 'alert-done' : 'alert-footer'} className="mt-6 flex items-center justify-between gap-4 border-t border-divider pt-4">
           {s.alert ? (
-            <><span className="text-sm text-ink-subtle">{REVIEWER}, {s.alert.at}</span>{s.alert.approved && <LinkButton href="#/review">{x('Im Jahresreview ansehen', 'View in annual review')} <ArrowRightIcon /></LinkButton>}</>
+            <><span className="text-sm text-ink-subtle">{REVIEWER}, {s.alert.at}</span>{s.alert.approved && <LinkButton data-tour="alert-to-review" href="#/review">{x('Im Jahresreview ansehen', 'View in annual review')} <ArrowRightIcon /></LinkButton>}</>
           ) : (
             <><span className="text-xs text-ink-disabled">{x('Gilt für alle drei Kunden', 'Applies to all three clients')}</span>
-              <div className="flex gap-2"><Button onClick={() => dispatch({ type: 'alert', approved: false, at: now() })}>{x('Ablehnen', 'Reject')}</Button><Button variant="primary" onClick={() => dispatch({ type: 'alert', approved: true, at: now() })}>{x('Änderung freigeben', 'Approve change')}</Button></div></>
+              <div className="flex gap-2"><Button onClick={() => dispatch({ type: 'alert', approved: false, at: now() })}>{x('Ablehnen', 'Reject')}</Button><Button data-tour="alert-approve" variant="primary" onClick={() => { dispatch({ type: 'alert', approved: true, at: now() }); say({ de: 'Änderung freigegeben. Der Prüfpunkt steht jetzt im Jahresreview.', en: 'Change approved. The check is now part of the annual review.' }); }}>{x('Änderung freigeben', 'Approve change')}</Button></div></>
           )}
         </div>
       </Card>

@@ -9,9 +9,12 @@ export type State = {
   requestReleased: string | null;
   alert: { approved: boolean; at: string } | null;
   reviews: Partial<Record<ClientId, string>>;
+  /** Form ADV draft: filled by the agent, then confirmed by a person. */
+  advFilled: boolean;
+  adv: { reason: string; at: string } | null;
 };
 
-export const initial: State = { decisions: {}, signedOrder: [], requestReleased: null, alert: null, reviews: {} };
+export const initial: State = { decisions: {}, signedOrder: [], requestReleased: null, alert: null, reviews: {}, advFilled: false, adv: null };
 
 export type Action =
   | { type: 'sign'; id: string; remedy: number; at: string }
@@ -20,6 +23,9 @@ export type Action =
   | { type: 'release'; at: string }
   | { type: 'alert'; approved: boolean; at: string }
   | { type: 'signReview'; client: ClientId; at: string }
+  | { type: 'advFill' }
+  | { type: 'advConfirm'; reason: string; at: string }
+  | { type: 'restore'; state: State }
   | { type: 'reset' };
 
 export function reducer(s: State, a: Action): State {
@@ -43,6 +49,12 @@ export function reducer(s: State, a: Action): State {
     case 'signReview':
       if (openFindings(s, a.client).length > 0) return s;
       return { ...s, reviews: { ...s.reviews, [a.client]: a.at } };
+    case 'advFill':
+      return { ...s, advFilled: true };
+    case 'advConfirm':
+      return s.advFilled && a.reason.trim() ? { ...s, adv: { reason: a.reason.trim(), at: a.at } } : s;
+    case 'restore':
+      return a.state;
     case 'reset':
       return initial;
   }
@@ -74,3 +86,18 @@ export const reviewReady = (s: State, client: ClientId) => openFindings(s, clien
 
 export const queueSize = (s: State) =>
   waiting(s).length + (s.requestReleased ? 0 : 1) + (s.alert ? 0 : 1) + CLIENTS.filter((c) => reviewReady(s, c.id)).length;
+
+export type Deadline = { date: string; name: Text; finding?: string };
+const sortKey = (d: string) => d.split('.').reverse().join('');
+/** Everything still due in December: open findings plus routine deadlines. */
+export function dueThisMonth(s: State, client: ClientId): Deadline[] {
+  const findings = openFindings(s, client).filter((f) => f.due.endsWith('.12.2026')).map((f) => ({ date: f.due, name: f.title, finding: f.id }));
+  return [...findings, ...CLIENTS.find((c) => c.id === client)!.deadlines].sort((a, b) => sortKey(a.date).localeCompare(sortKey(b.date)));
+}
+
+/** What to decide next: high priority first, then files complete, then the earliest date. */
+export function nextFinding(s: State, client: ClientId) {
+  const ready = (id: string) => CLIENTS.find((c) => c.id === client)!.rows.some((r) => r.finding === id && r.status !== 'waiting');
+  return waiting(s).filter((f) => f.client === client)
+    .sort((a, b) => Number(b.high) - Number(a.high) || Number(ready(b.id)) - Number(ready(a.id)) || sortKey(a.due).localeCompare(sortKey(b.due)))[0];
+}

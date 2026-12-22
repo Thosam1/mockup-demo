@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext, type Dispatch } from 'react';
 import type { Client, ClientId, Lang, Text } from '@/lib/data';
+import type { Source } from '@/lib/source';
 import type { Action, State } from '@/lib/state';
 
 export type Ctx = {
@@ -13,6 +14,12 @@ export type Ctx = {
   l: (t: Text) => string;
   client: Client;
   setClient: (id: ClientId) => void;
+  /** Open a document at the exact line a value came from. */
+  openSource: (src: Source) => void;
+  /** Short confirmation of what just happened. */
+  say: (text: Text) => void;
+  /** Changes with every tour step, so a running replay can finish early. */
+  tourKey: string;
 };
 
 export const DemoContext = createContext<Ctx | null>(null);
